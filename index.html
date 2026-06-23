@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Aesthetic Tracker">
+    <title>Aesthetic Expense Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #fcf4f4;
+            --text-color: #5c4b51;
+            --accent-pink: #f0a8b9;
+            --credit-green: #a3b899;
+            --debit-red: #e5989b;
+            --white: #ffffff;
+        }
+
+        * { box-sizing: border-box; font-family: 'Quicksand', sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 80px;
+        }
+
+        h1, h2 { text-align: center; color: var(--text-color); }
+
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            background: var(--white);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        label { font-weight: 600; display: block; margin-top: 15px; margin-bottom: 5px; }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #f0e6e6;
+            border-radius: 12px;
+            outline: none;
+            background-color: #fffafb;
+            font-size: 16px;
+            color: var(--text-color);
+        }
+
+        input:focus, select:focus, textarea:focus { border-color: var(--accent-pink); }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            margin-top: 20px;
+            background-color: var(--accent-pink);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(240, 168, 185, 0.4);
+        }
+        
+        .btn-secondary {
+            background-color: #f0e6e6;
+            color: var(--text-color);
+            box-shadow: none;
+            margin-top: 10px;
+        }
+
+        button:active { transform: scale(0.98); }
+
+        /* Navigation */
+        .nav-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: var(--white); display: flex; justify-content: space-around;
+            padding: 15px 0; box-shadow: 0 -5px 15px rgba(0,0,0,0.05);
+            border-top-left-radius: 20px; border-top-right-radius: 20px;
+            display: none;
+            z-index: 100;
+        }
+
+        .nav-item { color: #b0a8ab; font-weight: 600; cursor: pointer; }
+        .nav-item.active { color: var(--accent-pink); }
+
+        /* Views */
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* History */
+        .entry-card {
+            background: #fffafb; border-left: 5px solid #ccc;
+            padding: 15px; margin-bottom: 15px; border-radius: 12px;
+            position: relative; padding-bottom: 35px;
+        }
+        .entry-card.credit { border-left-color: var(--credit-green); }
+        .entry-card.debit { border-left-color: var(--debit-red); }
+        .entry-header { display: flex; justify-content: space-between; font-weight: 600; }
+        .entry-notes { font-size: 14px; color: #888; margin-top: 5px; }
+        
+        .action-btns { position: absolute; right: 15px; bottom: 10px; display: flex; gap: 15px; }
+        .edit-btn { color: #888; cursor: pointer; font-size: 13px; font-weight: 600;}
+        .delete-btn { color: var(--debit-red); cursor: pointer; font-size: 13px; font-weight: 600;}
+
+        /* Summary Cards */
+        .balance-card {
+            background: #fffafb;
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            border: 2px solid #f0e6e6;
+            margin-bottom: 20px;
+        }
+        .balance-card h3 { margin: 0; font-size: 14px; color: #888; text-transform: uppercase; letter-spacing: 1px;}
+        .balance-card h2 { margin: 5px 0 0 0; font-size: 28px; }
+
+        .chart-container { margin-top: 20px; position: relative; height: 250px; width: 100%; }
+        #userGreeting { text-align: center; color: var(--accent-pink); font-weight: bold; margin-bottom: 10px;}
+    </style>
+</head>
+<body>
+
+    <!-- Login Screen -->
+    <div class="container view active" id="view-login">
+        <h1>Welcome 🌸</h1>
+        <p style="text-align: center; color: #888; font-size: 14px;">Log in or create a profile</p>
+        <form id="loginForm">
+            <label>Profile Name</label>
+            <input type="text" id="loginName" placeholder="e.g. Sarah" required>
+            <label>Secret PIN</label>
+            <input type="password" id="loginPin" placeholder="****" inputmode="numeric" required>
+            <button type="submit">Enter ✨</button>
+        </form>
+    </div>
+
+    <!-- Add/Edit Entry -->
+    <div class="container view" id="view-add">
+        <div id="userGreeting"></div>
+        <h1 id="formTitle">Add Entry ✨</h1>
+        <form id="entryForm">
+            <label>Date</label>
+            <input type="date" id="date" required>
+            <label>Type</label>
+            <select id="type">
+                <option value="debit">Money Spent (Debit - Red)</option>
+                <option value="credit">Money Taken (Credit - Green)</option>
+            </select>
+            <label>Amount (₹)</label>
+            <input type="number" id="amount" placeholder="0.00" required>
+            <label>Category</label>
+            <select id="category">
+                <option value="Food & Drink">Food & Drink 🍵</option>
+                <option value="Shopping">Shopping 🛍️</option>
+                <option value="Beauty">Beauty 💅</option>
+                <option value="Bills">Bills 📄</option>
+                <option value="Miscellaneous">Miscellaneous 🌸</option>
+            </select>
+            <label>Notes / Comments</label>
+            <textarea id="notes" rows="2" placeholder="What was this for?"></textarea>
+            <button type="submit" id="submitBtn">Save Entry 🎀</button>
+        </form>
+    </div>
+
+    <!-- History -->
+    <div class="container view" id="view-history">
+        <h1>History 📖</h1>
+        <div id="historyList"></div>
+    </div>
+
+    <!-- Summary -->
+    <div class="container view" id="view-summary">
+        <h1>Summary 📊</h1>
+        
+        <!-- Overall Balance across all time -->
+        <div class="balance-card">
+            <h3>Overall Balance</h3>
+            <h2 id="overallBalance">₹0.00</h2>
+        </div>
+
+        <hr style="border: 1px solid #f0e6e6; margin: 20px 0;">
+
+        <!-- Monthly Breakdown -->
+        <h3 style="text-align: center; margin-bottom: 10px; color: var(--text-color);">Monthly Breakdown</h3>
+        <input type="month" id="monthSelector" onchange="renderSummary()">
+        
+        <div style="display:flex; justify-content: space-between; margin-top: 15px; margin-bottom: 10px;">
+            <div style="color: var(--credit-green); font-weight: bold;">In: ₹<span id="monthIn">0</span></div>
+            <div style="color: var(--debit-red); font-weight: bold;">Out: ₹<span id="monthOut">0</span></div>
+        </div>
+        
+        <div class="chart-container">
+            <canvas id="expenseChart"></canvas>
+        </div>
+
+        <button class="btn-secondary" onclick="exportData()">💾 Export Data for Drive</button>
+        <button class="btn-secondary" onclick="logout()" style="color: var(--debit-red);">Log Out</button>
+    </div>
+
+    <!-- Navigation -->
+    <div class="nav-bar" id="navBar">
+        <div class="nav-item active" onclick="switchTab('add')" id="navAddText">Add ✨</div>
+        <div class="nav-item" onclick="switchTab('history')">History 📖</div>
+        <div class="nav-item" onclick="switchTab('summary')">Summary 📊</div>
+    </div>
+
+    <script>
+        let appData = JSON.parse(localStorage.getItem('aesthetic_data_v3')) || { users: {} };
+        let currentUser = null;
+        let chartInstance = null;
+        let editingId = null; // Tracks if we are editing an existing entry
+
+        // Login Logic
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('loginName').value.trim();
+            const pin = document.getElementById('loginPin').value.trim();
+
+            if(appData.users[name]) {
+                if(appData.users[name].pin === pin) {
+                    startApp(name);
+                } else {
+                    alert('Incorrect PIN for this profile! 🌸');
+                }
+            } else {
+                appData.users[name] = { pin: pin, entries: [] };
+                saveData();
+                startApp(name);
+            }
+        });
+
+        function startApp(name) {
+            currentUser = name;
+            document.getElementById('userGreeting').innerText = `Hello, ${name} 💕`;
+            document.getElementById('navBar').style.display = 'flex';
+            document.getElementById('date').valueAsDate = new Date();
+            
+            // Set month selector to current month automatically
+            const now = new Date();
+            const yearMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            document.getElementById('monthSelector').value = yearMonth;
+
+            switchTab('add');
+        }
+
+        function logout() {
+            currentUser = null;
+            editingId = null;
+            document.getElementById('navBar').style.display = 'none';
+            document.getElementById('loginForm').reset();
+            switchTab('login');
+        }
+
+        function saveData() {
+            localStorage.setItem('aesthetic_data_v3', JSON.stringify(appData));
+        }
+
+        // Navigation
+        function switchTab(tab) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(v => v.classList.remove('active'));
+            
+            document.getElementById('view-' + tab).classList.add('active');
+            if(event && event.target.classList.contains('nav-item')) {
+                event.target.classList.add('active');
+            } else {
+                // Select the nav item manually if switched via code
+                document.querySelectorAll('.nav-item').forEach(v => {
+                    if(v.innerText.toLowerCase().includes(tab)) v.classList.add('active');
+                });
+            }
+
+            if(tab === 'history') renderHistory();
+            if(tab === 'summary') renderSummary();
+            
+            // If user manually clicks 'Add' tab, clear any pending edits
+            if(tab === 'add' && (!event || !event.isEditTrigger)) {
+                resetForm();
+            }
+        }
+
+        // Add / Edit Entry Submit
+        document.getElementById('entryForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const entryData = {
+                date: document.getElementById('date').value,
+                type: document.getElementById('type').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                category: document.getElementById('category').value,
+                notes: document.getElementById('notes').value
+            };
+
+            if (editingId) {
+                // Update existing
+                const index = appData.users[currentUser].entries.findIndex(e => e.id === editingId);
+                if (index !== -1) {
+                    appData.users[currentUser].entries[index] = { ...appData.users[currentUser].entries[index], ...entryData };
+                }
+                alert('Updated beautifully! 🌸');
+            } else {
+                // Create new
+                entryData.id = Date.now();
+                appData.users[currentUser].entries.push(entryData);
+                alert('Saved beautifully! 🌸');
+            }
+
+            saveData();
+            resetForm();
+            
+            // Route to history to see the newly added/edited item
+            const eventObj = { target: document.querySelectorAll('.nav-item')[1] }; // simulate history tab click
+            window.event = eventObj; 
+            switchTab('history'); 
+        });
+
+        function resetForm() {
+            editingId = null;
+            document.getElementById('entryForm').reset();
+            document.getElementById('date').valueAsDate = new Date();
+            document.getElementById('submitBtn').innerText = 'Save Entry 🎀';
+            document.getElementById('formTitle').innerText = 'Add Entry ✨';
+            document.getElementById('navAddText').innerText = 'Add ✨';
+        }
+
+        function editEntry(id) {
+            const entry = appData.users[currentUser].entries.find(e => e.id === id);
+            if (!entry) return;
+
+            document.getElementById('date').value = entry.date;
+            document.getElementById('type').value = entry.type;
+            document.getElementById('amount').value = entry.amount;
+            document.getElementById('category').value = entry.category;
+            document.getElementById('notes').value = entry.notes;
+
+            editingId = id;
+            document.getElementById('submitBtn').innerText = 'Update Entry 🎀';
+            document.getElementById('formTitle').innerText = 'Edit Entry ✨';
+            document.getElementById('navAddText').innerText = 'Edit ✏️';
+            
+            // Switch to Add tab
+            const eventObj = { target: document.querySelectorAll('.nav-item')[0], isEditTrigger: true };
+            window.event = eventObj;
+            switchTab('add');
+        }
+
+        // History
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+            const entries = appData.users[currentUser].entries;
+            const sorted = [...entries].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            sorted.forEach(entry => {
+                const isCredit = entry.type === 'credit';
+                list.innerHTML += `
+                    <div class="entry-card ${isCredit ? 'credit' : 'debit'}">
+                        <div class="entry-header">
+                            <span>${entry.category} - ${new Date(entry.date).toLocaleDateString()}</span>
+                            <span style="color: ${isCredit ? 'var(--credit-green)' : 'var(--debit-red)'}">
+                                ${isCredit ? '+' : '-'}₹${entry.amount}
+                            </span>
+                        </div>
+                        <div class="entry-notes">${entry.notes || 'No notes added'}</div>
+                        <div class="action-btns">
+                            <span class="edit-btn" onclick="editEntry(${entry.id})">Edit</span>
+                            <span class="delete-btn" onclick="deleteEntry(${entry.id})">Delete</span>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function deleteEntry(id) {
+            if(confirm('Delete this entry?')) {
+                appData.users[currentUser].entries = appData.users[currentUser].entries.filter(e => e.id !== id);
+                saveData();
+                renderHistory();
+            }
+        }
+
+        // Summary
+        function renderSummary() {
+            const selectedMonthStr = document.getElementById('monthSelector').value; // e.g. "2026-06"
+            
+            let overallIn = 0;
+            let overallOut = 0;
+            let monthIn = 0;
+            let monthOut = 0;
+            const categoryTotals = {};
+
+            appData.users[currentUser].entries.forEach(entry => {
+                // Calculate Overall
+                if (entry.type === 'credit') { overallIn += entry.amount; } 
+                else { overallOut += entry.amount; }
+
+                // Calculate specifically for the chosen month
+                if (entry.date.startsWith(selectedMonthStr)) {
+                    if (entry.type === 'credit') { monthIn += entry.amount; } 
+                    else {
+                        monthOut += entry.amount;
+                        categoryTotals[entry.category] = (categoryTotals[entry.category] || 0) + entry.amount;
+                    }
+                }
+            });
+
+            // Update Overall Balance UI
+            const balance = overallIn - overallOut;
+            const balanceEl = document.getElementById('overallBalance');
+            
+            if (balance >= 0) {
+                balanceEl.innerText = `₹${balance.toFixed(2)}`;
+                balanceEl.style.color = 'var(--credit-green)';
+            } else {
+                balanceEl.innerText = `-₹${Math.abs(balance).toFixed(2)}`;
+                balanceEl.style.color = 'var(--debit-red)';
+            }
+
+            // Update Monthly UI
+            document.getElementById('monthIn').innerText = monthIn.toFixed(2);
+            document.getElementById('monthOut').innerText = monthOut.toFixed(2);
+            
+            renderChart(categoryTotals);
+        }
+
+        // Chart
+        function renderChart(data) {
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+            if(chartInstance) chartInstance.destroy();
+            
+            // If no data for the month, show an empty grey chart
+            if(Object.keys(data).length === 0) {
+                 data = {'No expenses yet': 1};
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(data),
+                    datasets: [{
+                        data: Object.values(data),
+                        backgroundColor: Object.keys(data)[0] === 'No expenses yet' 
+                            ? ['#e8e8e8'] 
+                            : ['#f0a8b9', '#a3b899', '#e5989b', '#f9c5d1', '#d4e0ce'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+            });
+        }
+
+        // Export Data
+        function exportData() {
+            const entries = appData.users[currentUser].entries;
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(entries, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", currentUser + "_expenses.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+    </script>
+</body>
+</html>
